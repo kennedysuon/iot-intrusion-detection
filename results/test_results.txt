@@ -1,0 +1,16 @@
+Best max_depth: 30
+Baseline (always 'DoS/DDoS'): macro-F1=0.0671  accuracy=0.2520
+Random Forest: macro-F1=0.8839  accuracy=0.9600
+
+              precision    recall  f1-score   support
+
+      Benign     0.9388    0.9474    0.9431      9985
+  BruteForce     0.9103    0.6404    0.7519       317
+    DoS/DDoS     0.9997    0.9974    0.9985      9998
+       Mirai     0.9997    0.9975    0.9986      9991
+       Recon     0.9062    0.9244    0.9152      8758
+         Web     0.7870    0.6238    0.6960       622
+
+    accuracy                         0.9600     39671
+   macro avg     0.9236    0.8552    0.8839     39671
+weighted avg     0.9597    0.9600    0.9595     39671

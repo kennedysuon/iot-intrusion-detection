@@ -6,6 +6,7 @@ The CSVs are large, so they're read in chunks; memory stays small.
 
 Run:  python load_data.py
 Output: data/train_sample.csv, data/validation_sample.csv, data/test_sample.csv
+
 """
 import os
 import numpy as np
