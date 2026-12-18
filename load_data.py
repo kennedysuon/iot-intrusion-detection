@@ -1,12 +1,11 @@
 """
-Step 1: read CIC-IoT2023 train/validation/test CSVs, map raw labels to 6 classes,
+Read CIC-IoT2023 train/validation/test CSVs, map raw labels to 6 classes,
 take a per-class capped random sample of each split, clean, and save.
 
 The CSVs are large, so they're read in chunks; memory stays small.
 
 Run:  python load_data.py
 Output: data/train_sample.csv, data/validation_sample.csv, data/test_sample.csv
-
 """
 import os
 import numpy as np
@@ -84,11 +83,50 @@ def sample_split(split):
     kept.to_csv(out, index=False)
     print(f"Saved {len(kept):,} rows to {out}")
 
+    # Per-class totals for the report table
+    raw = pd.Series(raw_counts)
+    raw_by_cls = raw.groupby(raw.index.map(map_label)).sum()  # None (spoofing) dropped
+    dropped = int(raw[[map_label(k) is None for k in raw.index]].sum())
+    return raw_by_cls, kept["cls"].value_counts(), dropped
+
+
+CLASS_ORDER = ["DoS/DDoS", "Mirai", "Benign", "Recon", "Web", "BruteForce"]
+SPLIT_NAMES = {"train": "train", "validation": "val", "test": "test"}
+
+
+def write_count_table(results):
+    """results[split] = (raw_by_cls, sampled_by_cls, dropped). Writes CSV + Markdown."""
+    table = pd.DataFrame(index=CLASS_ORDER)
+    for split, (raw, _, _) in results.items():
+        table[f"Raw {SPLIT_NAMES[split]}"] = raw.reindex(CLASS_ORDER).fillna(0).astype(int)
+    for split, (_, sampled, _) in results.items():
+        table[f"Sampled {SPLIT_NAMES[split]}"] = sampled.reindex(CLASS_ORDER).fillna(0).astype(int)
+    table.loc["Total"] = table.sum()
+    table.index.name = "Class"
+
+    os.makedirs("results", exist_ok=True)
+    table.to_csv("results/class_counts.csv")
+
+    # Markdown table with thousands separators 
+    header = "| Class | " + " | ".join(table.columns) + " |"
+    sep = "|---" * (len(table.columns) + 1) + "|"
+    rows = [f"| {idx} | " + " | ".join(f"{v:,}" for v in row) + " |"
+            for idx, row in table.iterrows()]
+    dropped_train = results["train"][2]
+    caption = (f"\nFlows per class before and after sampling. Spoofing flows "
+               f"({dropped_train:,} in train) were dropped. Rare classes keep all rows "
+               f"except exact duplicates.\n")
+    with open("results/class_counts.md", "w") as f:
+        f.write("\n".join([header, sep] + rows) + "\n" + caption)
+
+    print("\n" + table.to_string())
+    print("Saved results/class_counts.csv and results/class_counts.md")
+
 
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
-    for split in ["train", "validation", "test"]:
-        sample_split(split)
+    results = {split: sample_split(split) for split in ["train", "validation", "test"]}
+    write_count_table(results)
 
 
 if __name__ == "__main__":

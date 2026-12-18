@@ -1,5 +1,5 @@
 """
-Step 2: baseline + Random Forest on the CIC-IoT2023 samples.
+Baseline + Random Forest on the CIC-IoT2023 samples.
 
 - Tunes max_depth on the validation set (macro-F1), plots the curve
 - Retrains the best model on train + validation
@@ -21,7 +21,8 @@ from sklearn.metrics import (f1_score, accuracy_score, classification_report,
 
 SEED = 42
 N_TREES = 100
-DEPTHS = [2, 4, 6, 8, 10, 15, 20, 30, None]   # None = grow until leaves are pure
+DEPTHS = [2, 4, 6, 8, 10, 15, 20, 30, None]
+SUFFIX = "_noIAT"
 os.makedirs("figures", exist_ok=True)
 os.makedirs("results", exist_ok=True)
 
@@ -40,6 +41,8 @@ def make_rf(depth):
 X_tr, y_tr = load("train")
 X_va, y_va = load("validation")
 X_te, y_te = load("test")
+DROP = ["IAT", "Number", "Weight"]
+X_tr, X_va, X_te = (X.drop(columns=DROP) for X in (X_tr, X_va, X_te))
 print(f"train {X_tr.shape}, validation {X_va.shape}, test {X_te.shape}")
 
 # ---------- 1. Tune max_depth on validation ----------
@@ -67,7 +70,7 @@ plt.title("Random Forest: macro-F1 vs. max_depth")
 plt.legend()
 plt.grid(alpha=0.3)
 plt.tight_layout()
-plt.savefig("figures/val_curve_max_depth.png", dpi=150)
+plt.savefig("figures/val_curve_max_depth{SUFFIX}.png", dpi=150)
 plt.close()
 
 # ---------- 2. Final model on train + validation ----------
@@ -92,7 +95,7 @@ lines = [
 ]
 report = "\n".join(lines)
 print("\n" + report)
-with open("results/test_results.txt", "w") as f:
+with open("results/test_results{SUFFIX}.txt", "w") as f:
     f.write(report)
 
 # ---------- 4. Confusion matrix ----------
@@ -103,7 +106,7 @@ ConfusionMatrixDisplay.from_predictions(y_te, pred, normalize="true",
 ax.set_title("Test confusion matrix (rows normalized = recall)")
 plt.xticks(rotation=30, ha="right")
 plt.tight_layout()
-plt.savefig("figures/confusion_matrix.png", dpi=150)
+plt.savefig("figures/confusion_matrix{SUFFIX}.png", dpi=150)
 plt.close()
 
 # ---------- 5. Feature importances ----------
@@ -114,15 +117,15 @@ plt.barh(top.index, top.values)
 plt.xlabel("Mean decrease in impurity")
 plt.title("Top 15 feature importances")
 plt.tight_layout()
-plt.savefig("figures/feature_importances.png", dpi=150)
+plt.savefig("figures/feature_importances{SUFFIX}.png", dpi=150)
 plt.close()
-imp.sort_values(ascending=False).to_csv("results/feature_importances.csv")
+imp.sort_values(ascending=False).to_csv("results/feature_importances{SUFFIX}.csv")
 
-# ---------- 6. Example errors (for the report's discussion) ----------
+# ---------- 6. Example errors  ----------
 errs = X_te[pred != y_te].copy()
 errs.insert(0, "true", y_te[pred != y_te].values)
 errs.insert(1, "predicted", pred[pred != y_te])
-errs.to_csv("results/misclassified.csv", index=False)
-print(f"\n{len(errs)} test errors saved to results/misclassified.csv")
+errs.to_csv("results/misclassified{SUFFIX}.csv", index=False)
+print(f"\n{len(errs)} test errors saved to results/misclassified{SUFFIX}.csv")
 print("Most common confusions:")
 print(errs.groupby(["true", "predicted"]).size().sort_values(ascending=False).head(8))
